@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snake Jam — Level Editor</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;600;700&display=swap');
+:root {
+  --bg:#1a1a2e; --panel:#16213e; --surface:#0f3460;
+  --accent:#e94560; --accent2:#f5a623;
+  --text:#eaeaea; --muted:#7a7a9a; --border:rgba(255,255,255,0.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:12px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--border);flex-shrink:0}
+header h1{font-family:'Space Mono',monospace;font-size:16px;color:var(--accent);letter-spacing:2px}
+.mode-tabs{display:flex;gap:4px;margin-left:auto}
+.mode-tab{padding:5px 14px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'Outfit',sans-serif;font-size:12px;cursor:pointer;transition:all .2s}
+.mode-tab.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.app{display:flex;flex:1;overflow:hidden}
+#board-wrap{flex:1;overflow:auto;padding:16px;background:var(--bg)}
+canvas{border-radius:10px;cursor:crosshair;touch-action:none;box-shadow:0 0 40px rgba(233,69,96,0.15);display:block}
+#panel{width:260px;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0}
+.ps{padding:11px 13px;border-bottom:1px solid var(--border)}
+.ps h3{font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:9px}
+.size-row{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+.size-row label{font-size:11px;color:var(--muted);width:42px}
+.size-row input[type=range]{flex:1;accent-color:var(--accent)}
+.size-row span{font-size:11px;font-weight:600;width:26px;text-align:right}
+.color-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.color-btn{width:100%;aspect-ratio:1;border-radius:7px;border:2px solid transparent;cursor:pointer;transition:transform .15s,border-color .15s}
+.color-btn:hover{transform:scale(1.1)}
+.color-btn.selected{border-color:#fff;transform:scale(1.12)}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.tbtn{padding:7px 6px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--text);font-family:'Outfit',sans-serif;font-size:11px;cursor:pointer;transition:all .2s;text-align:center}
+.tbtn:hover{background:rgba(255,255,255,0.06)}
+.tbtn.active{background:rgba(233,69,96,0.2);border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:rgba(245,166,35,0.2);border-color:var(--accent2);color:var(--accent2)}
+.tbtn.danger{color:#ff6b6b;border-color:rgba(255,107,107,0.3)}
+.tbtn.danger:hover{background:rgba(255,107,107,0.1)}
+#snake-list{display:flex;flex-direction:column;gap:3px;max-height:200px;overflow-y:auto}
+.si{display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:6px;border:1px solid transparent;cursor:pointer;font-size:11px;transition:all .15s}
+.si:hover{background:rgba(255,255,255,0.04)}
+.si.sel{border-color:var(--accent);background:rgba(233,69,96,0.1)}
+.sdot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.slbl{flex:1;color:var(--text)}
+.sdel{width:16px;height:16px;border-radius:3px;border:none;background:rgba(255,107,107,0.2);color:#ff6b6b;font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#score-bar{display:flex;gap:20px;padding:8px 20px;background:var(--panel);border-bottom:1px solid var(--border);align-items:center;flex-shrink:0}
+.stat-val{font-family:'Space Mono',monospace;font-size:16px;color:var(--accent)}
+.stat-lbl{font-size:9px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+#msg{margin-left:auto;font-size:12px;color:var(--muted)}
+.io-row{display:flex;flex-direction:column;gap:5px}
+.iobtn{padding:8px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--text);font-family:'Outfit',sans-serif;font-size:12px;cursor:pointer;transition:all .2s;text-align:center}
+.iobtn:hover{background:rgba(255,255,255,0.06)}
+.iobtn.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.iobtn.p:hover{opacity:.88}
+textarea#ja{width:100%;height:70px;background:#0a0a1a;border:1px solid var(--border);border-radius:6px;color:#7affa0;font-family:'Space Mono',monospace;font-size:9px;padding:6px;resize:vertical}
+.hint{font-size:10px;color:var(--muted);line-height:1.7}
+.hint b{color:var(--text)}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--surface);border-radius:4px}
+
+/* target + dock bar */
+#game-bar{display:none;flex-direction:column;flex-shrink:0}
+#target-row{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 20px;background:#12122a;border-bottom:1px solid var(--border)}
+.target-box{display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:10px;border:2px solid;transition:all .3s}
+.target-box.done{opacity:.5;text-decoration:line-through}
+.target-circle{width:20px;height:20px;border-radius:50%;flex-shrink:0}
+.target-label{font-size:12px;font-weight:600}
+.target-progress{font-size:11px;color:var(--muted)}
+
+#dock-row{display:flex;align-items:center;gap:8px;padding:8px 20px;background:var(--panel);border-bottom:1px solid var(--border)}
+.dock-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;flex-shrink:0;margin-right:4px}
+.dock-slot{width:44px;height:44px;border-radius:9px;border:2px dashed rgba(255,255,255,0.15);flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .3s}
+.dock-slot.filled{border-style:solid}
+
+/* overlay */
+#overlay{display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,0.85);align-items:center;justify-content:center}
+#overlay-box{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:36px 48px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
+#overlay-box h2{font-family:'Space Mono',monospace;font-size:26px}
+#overlay-box p{font-size:13px;color:var(--muted)}
+.ovbtn{padding:10px 26px;border-radius:8px;border:none;font-family:'Outfit',sans-serif;font-size:14px;font-weight:600;cursor:pointer;margin:0 4px}
+.ovbtn.win{background:#3BBF30;color:#fff}
+.ovbtn.fail{background:var(--accent);color:#fff}
+.ovbtn.edit{background:transparent;border:1px solid var(--border);color:var(--text)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🐍 SNAKE JAM</h1>
+  <div class="mode-tabs">
+    <button class="mode-tab active" onclick="setMode('edit')">✏️ Editor</button>
+    <button class="mode-tab" onclick="setMode('play')">▶ Oyna</button>
+  </div>
+</header>
+
+<div id="score-bar" style="display:none">
+  <div><div class="stat-val" id="score">0</div><div class="stat-lbl">Puan</div></div>
+  <div><div class="stat-val" id="matched">0</div><div class="stat-lbl">Eşleşme</div></div>
+  <div id="msg">Aynı renk yılanları birbirine dokundur!</div>
+</div>
+
+<div id="game-bar">
+  <div id="target-row">
+    <div class="target-box" id="target-box" style="border-color:#3BBF30">
+      <div class="target-circle" style="background:#3BBF30"></div>
+      <div class="target-label" style="color:#3BBF30">Yeşil</div>
+      <div class="target-progress" id="target-progress">0/2</div>
+    </div>
+  </div>
+  <div id="dock-row">
+    <div class="dock-label">Dock</div>
+    <div id="dock-slots" style="display:flex;gap:8px"></div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div id="overlay-box"></div>
+</div>
+
+<div class="app">
+  <div id="board-wrap"><canvas id="c"></canvas></div>
+
+  <div id="panel">
+    <div class="ps" id="es">
+      <h3>Board Boyutu</h3>
+      <div class="size-row"><label>Sütun</label><input type="range" min="3" max="20" value="7" id="cs" oninput="resizeBoard()"><span id="cv">7</span></div>
+      <div class="size-row"><label>Satır</label><input type="range" min="3" max="20" value="7" id="rs" oninput="resizeBoard()"><span id="rv">7</span></div>
+      <div class="size-row"><label>Hücre</label><input type="range" min="20" max="90" value="60" id="hs" oninput="resizeCellSize()"><span id="hv">60</span>px</div>
+    </div>
+
+    <div class="ps" id="et">
+      <h3>Araçlar</h3>
+      <div class="tgrid">
+        <button class="tbtn active" id="tool-snake" onclick="setTool('snake')">🐍 Yılan Ekle</button>
+        <button class="tbtn" id="tool-merge" onclick="toggleMerge()">🔗 Birleştir</button>
+        <button class="tbtn" id="tool-obstacle" onclick="setTool('obstacle')">🧱 Engel</button>
+        <button class="tbtn danger" id="tool-erase" onclick="setTool('erase')">🗑 Sil</button>
+      </div>
+      <div style="margin-top:8px;font-size:10px;color:var(--muted);line-height:1.6" id="thint">Her tıklama 1 hücre = 1 yılan ekler.</div>
+    </div>
+
+    <div class="ps" id="ec">
+      <h3>Renk — <span id="aclbl" style="color:var(--accent2)">Kırmızı</span></h3>
+      <div class="color-grid" id="cgrid"></div>
+    </div>
+
+    <div class="ps" id="el">
+      <h3>Yılanlar <span id="scnt" style="color:var(--accent);font-size:10px"></span></h3>
+      <div id="snake-list"></div>
+      <button class="tbtn danger" style="width:100%;margin-top:7px" onclick="clearAll()">Tümünü Temizle</button>
+    </div>
+
+    <div class="ps">
+      <h3>Kaydet / Yükle</h3>
+      <div class="io-row">
+        <button class="iobtn p" onclick="exportLevel()">📋 JSON Kopyala</button>
+        <button class="iobtn" onclick="importLevel()">📂 JSON Yükle</button>
+        <textarea id="ja" placeholder="JSON buraya yapıştır..."></textarea>
+      </div>
+    </div>
+
+    <div class="ps">
+      <h3>Nasıl Kullanılır</h3>
+      <div class="hint">
+        <b>Yılan ekle:</b> Renk seç → hücreye tıkla.<br><br>
+        <b>🔗 Birleştir ON:</b> Yılanlara tıkla → grup olur → oyunda birlikte hareket eder. Aynı veya farklı renk olabilir.<br><br>
+        <b>Oyun:</b> Sürükle → aynı renkler dokunursa ikisi de (ve grupları) kaybolur.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── RENKLER ──────────────────────────────────────────────
+const COLORS = {
+  red:       {hex:'#E03535', label:'Kırmızı'},
+  green:     {hex:'#3BBF30', label:'Yeşil'},
+  blue:      {hex:'#2E7AE0', label:'Mavi'},
+  yellow:    {hex:'#F5C518', label:'Sarı'},
+  purple:    {hex:'#9955EE', label:'Mor'},
+  pink:      {hex:'#E840B0', label:'Pembe'},
+  cyan:      {hex:'#28C8E8', label:'Cyan'},
+  orange:    {hex:'#F07825', label:'Turuncu'},
+  brown:     {hex:'#A06535', label:'Kahve'},
+  magenta:   {hex:'#D83580', label:'Magenta'},
+  darkgreen: {hex:'#228B22', label:'K.Yeşil'},
+  lightblue: {hex:'#60B8F0', label:'A.Mavi'},
+};
+const CK = Object.keys(COLORS);
+const hx = k => (COLORS[k]||{hex:'#888'}).hex;
+
+// ── STATE ────────────────────────────────────────────────
+let COLS=7, ROWS=7, CELL=60;
+let mode='edit', tool='snake';
+let selColor='red';
+let mergeMode=false, mergeGid=null;
+let snakes=[], obstacles=[];
+let selId=null;
+
+// Default level data
+const LEVEL2 = {"cols":9,"rows":7,"cell":60,"snakes":[{"color":"green","cells":[{"r":0,"c":0}],"gid":"g1"},{"color":"green","cells":[{"r":1,"c":0}],"gid":"g1"},{"color":"brown","cells":[{"r":3,"c":0}],"gid":"g2"},{"color":"brown","cells":[{"r":4,"c":0}],"gid":"g2"},{"color":"blue","cells":[{"r":5,"c":0}],"gid":"g3"},{"color":"blue","cells":[{"r":6,"c":0}],"gid":"g3"},{"color":"purple","cells":[{"r":6,"c":1}],"gid":"g4"},{"color":"purple","cells":[{"r":6,"c":2}],"gid":"g4"},{"color":"cyan","cells":[{"r":1,"c":1}],"gid":"g5"},{"color":"cyan","cells":[{"r":2,"c":1}],"gid":"g5"},{"color":"purple","cells":[{"r":3,"c":1}],"gid":"g6"},{"color":"purple","cells":[{"r":3,"c":2}],"gid":"g6"},{"color":"cyan","cells":[{"r":4,"c":1}],"gid":"g7"},{"color":"cyan","cells":[{"r":5,"c":1}],"gid":"g7"},{"color":"yellow","cells":[{"r":6,"c":3}],"gid":"g8"},{"color":"yellow","cells":[{"r":6,"c":4}],"gid":"g8"},{"color":"orange","cells":[{"r":5,"c":3}],"gid":"g9"},{"color":"orange","cells":[{"r":5,"c":2}],"gid":"g9"},{"color":"orange","cells":[{"r":4,"c":3}],"gid":"g9"},{"color":"orange","cells":[{"r":3,"c":3}],"gid":"g9"},{"color":"orange","cells":[{"r":5,"c":4}],"gid":"g9"},{"color":"pink","cells":[{"r":1,"c":2}],"gid":"g10"},{"color":"pink","cells":[{"r":1,"c":3}],"gid":"g10"},{"color":"magenta","cells":[{"r":0,"c":2}],"gid":"g11"},{"color":"magenta","cells":[{"r":0,"c":3}],"gid":"g11"},{"color":"magenta","cells":[{"r":0,"c":4}],"gid":"g11"},{"color":"blue","cells":[{"r":0,"c":5}],"gid":"g12"},{"color":"blue","cells":[{"r":1,"c":5}],"gid":"g12"},{"color":"green","cells":[{"r":2,"c":3}],"gid":null},{"color":"pink","cells":[{"r":4,"c":4}],"gid":null},{"color":"magenta","cells":[{"r":3,"c":4}],"gid":null},{"color":"red","cells":[{"r":2,"c":5}],"gid":"g13"},{"color":"red","cells":[{"r":3,"c":5}],"gid":"g13"},{"color":"orange","cells":[{"r":6,"c":5}],"gid":null},{"color":"yellow","cells":[{"r":0,"c":6}],"gid":"g14"},{"color":"green","cells":[{"r":2,"c":6}],"gid":null},{"color":"orange","cells":[{"r":6,"c":7}],"gid":null},{"color":"orange","cells":[{"r":3,"c":6}],"gid":null},{"color":"purple","cells":[{"r":4,"c":6}],"gid":null},{"color":"cyan","cells":[{"r":5,"c":6}],"gid":"g15"},{"color":"cyan","cells":[{"r":6,"c":6}],"gid":"g15"},{"color":"cyan","cells":[{"r":0,"c":7}],"gid":null},{"color":"green","cells":[{"r":6,"c":8}],"gid":null},{"color":"red","cells":[{"r":5,"c":7}],"gid":null},{"color":"brown","cells":[{"r":0,"c":8}],"gid":"g16"},{"color":"brown","cells":[{"r":1,"c":8}],"gid":"g16"},{"color":"purple","cells":[{"r":0,"c":1}],"gid":null},{"color":"blue","cells":[{"r":3,"c":7}],"gid":null}],"obstacles":[{"r":2,"c":0},{"r":4,"c":5},{"r":5,"c":5},{"r":2,"c":8},{"r":3,"c":8},{"r":4,"c":8}]};
+
+function loadLevel(d){
+  COLS=d.cols||7;ROWS=d.rows||7;CELL=d.cell||60;
+  document.getElementById('cs').value=COLS;
+  document.getElementById('rs').value=ROWS;
+  document.getElementById('hs').value=CELL;
+  document.getElementById('cv').textContent=COLS;
+  document.getElementById('rv').textContent=ROWS;
+  document.getElementById('hv').textContent=CELL;
+  snakes=(d.snakes||[]).map(s=>({...s,id:Math.random()}));
+  obstacles=d.obstacles||[];
+  selId=null;refreshList();resizeCanvas();
+}
+
+function restartLevel(){
+  loadLevel(LEVEL2);
+  setMode('play');
+}
+
+// play
+let score=0, matchedCount=0;
+
+// Target: {color, needed, progress}
+const TARGET = {color:'green', needed:2, progress:0, done:false};
+
+// Dock: array of {color} max 5
+let dock = [];
+let dragging=null, dsx=0, dsy=0, dOrig=null;
+let dragDir=null, dragCommitted={r:0,c:0};
+
+// ── CANVAS ───────────────────────────────────────────────
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+
+function resizeCanvas(){canvas.width=COLS*CELL;canvas.height=ROWS*CELL;draw();}
+function resizeBoard(){
+  COLS=+document.getElementById('cs').value;
+  ROWS=+document.getElementById('rs').value;
+  document.getElementById('cv').textContent=COLS;
+  document.getElementById('rv').textContent=ROWS;
+  snakes=snakes.map(s=>({...s,cells:s.cells.filter(c=>c.r<ROWS&&c.c<COLS)})).filter(s=>s.cells.length>0);
+  obstacles=obstacles.filter(o=>o.r<ROWS&&o.c<COLS);
+  resizeCanvas();refreshList();
+}
+function resizeCellSize(){
+  CELL=+document.getElementById('hs').value;
+  document.getElementById('hv').textContent=CELL;
+  resizeCanvas();
+}
+
+// ── DRAW ─────────────────────────────────────────────────
+function drawRR(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+
+function drawBoard(){
+  ctx.fillStyle='#2a2a3e';ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const x=c*CELL+3,y=r*CELL+3,s=CELL-6;
+    ctx.fillStyle='#333350';drawRR(x,y,s,s,7);ctx.fill();
+    ctx.fillStyle='#3a3a55';
+    ctx.beginPath();ctx.arc(x+s/2,y+s/2,Math.max(4,CELL*0.09),0,Math.PI*2);ctx.fill();
+  }
+}
+
+function drawObstacles(){
+  for(const o of obstacles){
+    const x=o.c*CELL+3,y=o.r*CELL+3,s=CELL-6;
+    ctx.fillStyle='#666680';drawRR(x,y,s,s,7);ctx.fill();
+    ctx.strokeStyle='#aaa';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(x+8,y+8);ctx.lineTo(x+s-8,y+s-8);
+    ctx.moveTo(x+s-8,y+8);ctx.lineTo(x+8,y+s-8);ctx.stroke();
+  }
+}
+
+const GC=['#FFD700','#00FFFF','#FF69B4','#7FFF00','#FF4500','#DA70D6','#FF8C00','#00FA9A'];
+const gcmap={};let gcc=0;
+function gcol(gid){if(!gcmap[gid])gcmap[gid]=GC[gcc++%GC.length];return gcmap[gid];}
+
+function drawSnake(s,alpha,isSel){
+  const color=hx(s.color),cells=s.cells;
+  if(!cells.length)return;
+  const R=CELL/2-Math.max(4,CELL*0.12);
+  const bw=Math.max(3,CELL*0.09);
+  ctx.save();
+  if(alpha!==undefined)ctx.globalAlpha=alpha;
+  if(isSel&&mode==='edit'){ctx.shadowColor=color;ctx.shadowBlur=14;}
+  // connectors
+  for(let i=0;i<cells.length-1;i++){
+    const a=cells[i],b=cells[i+1];
+    const ax=a.c*CELL+CELL/2,ay=a.r*CELL+CELL/2,bx=b.c*CELL+CELL/2,by=b.r*CELL+CELL/2;
+    const dx=bx-ax,dy=by-ay,len=Math.sqrt(dx*dx+dy*dy);
+    const px=-dy/len*R,py=dx/len*R;
+    ctx.fillStyle=color;ctx.beginPath();
+    ctx.moveTo(ax+px,ay+py);ctx.lineTo(ax-px,ay-py);
+    ctx.lineTo(bx-px,by-py);ctx.lineTo(bx+px,by+py);
+    ctx.closePath();ctx.fill();
+  }
+  // circles
+  for(const cell of cells){
+    const cx=cell.c*CELL+CELL/2,cy=cell.r*CELL+CELL/2;
+    // group bold ring
+    if(s.gid){
+      ctx.strokeStyle=color;ctx.lineWidth=bw;
+      ctx.beginPath();ctx.arc(cx,cy,R+bw*0.7,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,0.28)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,0.24)';
+    ctx.beginPath();ctx.arc(cx-R*.22,cy-R*.25,R*.33,0,Math.PI*2);ctx.fill();
+  }
+  // editor selection
+  if(isSel&&mode==='edit'){
+    const extra=s.gid?bw*1.4+4:5;
+    ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.setLineDash([4,3]);
+    for(const cell of cells){
+      ctx.beginPath();ctx.arc(cell.c*CELL+CELL/2,cell.r*CELL+CELL/2,R+extra,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawBoard();drawObstacles();
+  for(const s of snakes)drawSnake(s,undefined,s.id===selId);
+}
+
+// ── HELPERS ──────────────────────────────────────────────
+function cellAt(e){
+  const rect=canvas.getBoundingClientRect();
+  const sx=canvas.width/rect.width,sy=canvas.height/rect.height;
+  let x,y;
+  if(e.touches){x=(e.touches[0].clientX-rect.left)*sx;y=(e.touches[0].clientY-rect.top)*sy;}
+  else{x=(e.clientX-rect.left)*sx;y=(e.clientY-rect.top)*sy;}
+  const c=Math.floor(x/CELL),r=Math.floor(y/CELL);
+  if(r<0||r>=ROWS||c<0||c>=COLS)return null;
+  return{r,c};
+}
+function snkAt(r,c){return snakes.find(s=>s.cells.some(x=>x.r===r&&x.c===c))||null;}
+function obsAt(r,c){return obstacles.some(o=>o.r===r&&o.c===c);}
+function occupied(r,c,excId){
+  if(obsAt(r,c))return true;
+  return snakes.some(s=>s.id!==excId&&s.cells.some(x=>x.r===r&&x.c===c));
+}
+
+// ── EDITOR INPUT ─────────────────────────────────────────
+canvas.addEventListener('mousedown',onDown);
+canvas.addEventListener('touchstart',e=>onDown(e),{passive:true});
+
+function onDown(e){
+  if(mode==='play'){startDrag(e);return;}
+  const cell=cellAt(e);if(!cell)return;
+
+  if(mergeMode){
+    const s=snkAt(cell.r,cell.c);
+    if(s){s.gid=(s.gid===mergeGid)?null:mergeGid;refreshList();draw();return;}
+  }
+
+  if(tool==='snake'){
+    if(occupied(cell.r,cell.c,null)){setMsg('Hücre dolu!','#ff6b6b');return;}
+    const s={color:selColor,cells:[{r:cell.r,c:cell.c}],id:Math.random(),gid:null};
+    snakes.push(s);selId=s.id;refreshList();draw();
+  }
+  else if(tool==='obstacle'){
+    if(obsAt(cell.r,cell.c))obstacles=obstacles.filter(o=>!(o.r===cell.r&&o.c===cell.c));
+    else if(!snkAt(cell.r,cell.c))obstacles.push(cell);
+    draw();
+  }
+  else if(tool==='erase'){
+    const s=snkAt(cell.r,cell.c);
+    if(s){snakes=snakes.filter(x=>x.id!==s.id);if(selId===s.id)selId=null;refreshList();draw();return;}
+    obstacles=obstacles.filter(o=>!(o.r===cell.r&&o.c===cell.c));draw();
+  }
+}
+
+// ── TOOLS ────────────────────────────────────────────────
+function setTool(t){
+  tool=t;
+  ['snake','obstacle','erase'].forEach(id=>{
+    const el=document.getElementById('tool-'+id);
+    if(el)el.classList.toggle('active',id===t);
+  });
+  const hints={
+    snake:'Her tıklama 1 hücre = 1 yılan ekler.',
+    obstacle:'Tıkladığın hücreye engel koy. Tekrar tıkla kaldırır.',
+    erase:'Silmek istediğin yılana veya engele tıkla.',
+  };
+  document.getElementById('thint').textContent=hints[t]||'';
+  canvas.style.cursor=t==='erase'?'cell':'crosshair';
+}
+
+function toggleMerge(){
+  mergeMode=!mergeMode;
+  mergeGid=mergeMode?Math.random():null;
+  const btn=document.getElementById('tool-merge');
+  btn.classList.toggle('on',mergeMode);
+  btn.textContent=mergeMode?'🔗 Birleştir ON':'🔗 Birleştir';
+  document.getElementById('thint').textContent=mergeMode
+    ?'Yılanlara tıkla → grup olur → oyunda birlikte hareket eder. Tekrar tıkla → gruptan çıkar.'
+    :'Her tıklama 1 hücre = 1 yılan ekler.';
+}
+
+function setColor(key){
+  selColor=key;
+  document.getElementById('aclbl').textContent=(COLORS[key]||{label:key}).label;
+  document.querySelectorAll('.color-btn').forEach(b=>b.classList.toggle('selected',b.dataset.color===key));
+}
+
+// ── LIST ─────────────────────────────────────────────────
+function refreshList(){
+  const list=document.getElementById('snake-list');
+  list.innerHTML='';
+  document.getElementById('scnt').textContent=`(${snakes.length})`;
+  snakes.forEach(s=>{
+    const div=document.createElement('div');
+    div.className='si'+(s.id===selId?' sel':'');
+    const gd=s.gid?`<span style="font-size:9px;color:${gcol(s.gid)}">⬤</span>`:'';
+    div.innerHTML=`
+      <div class="sdot" style="background:${hx(s.color)}"></div>
+      <div class="slbl">${(COLORS[s.color]||{label:s.color}).label} ${gd}</div>
+      <button class="sdel" onclick="event.stopPropagation();delSnk('${s.id}')">✕</button>`;
+    div.onclick=()=>{selId=s.id;refreshList();draw();};
+    list.appendChild(div);
+  });
+}
+function delSnk(id){snakes=snakes.filter(s=>s.id!==id);if(selId===id)selId=null;refreshList();draw();}
+function clearAll(){
+  if(!confirm('Tüm yılanlar ve engeller silinsin mi?'))return;
+  snakes=[];obstacles=[];selId=null;refreshList();draw();
+}
+
+// ── MODE ─────────────────────────────────────────────────
+function setMode(m){
+  mode=m;
+  document.querySelectorAll('.mode-tab').forEach((t,i)=>t.classList.toggle('active',(i===0&&m==='edit')||(i===1&&m==='play')));
+  ['es','et','ec','el'].forEach(id=>document.getElementById(id).style.display=m==='edit'?'':'none');
+  document.getElementById('score-bar').style.display=m==='play'?'flex':'none';
+  canvas.style.cursor=m==='play'?'grab':'crosshair';
+  if(m==='play'){
+    score=0;matchedCount=0;
+    document.getElementById('score').textContent=0;
+    document.getElementById('matched').textContent=0;
+    // reset target + dock
+    TARGET.progress=0;TARGET.done=false;
+    dock=[];
+    renderTarget();renderDock();
+    document.getElementById('overlay').style.display='none';
+    setMsg('Aynı renk yılanları birbirine dokundur!','');
+  }
+  document.getElementById('game-bar').style.display=m==='play'?'flex':'none';
+  draw();
+}
+
+// ── PLAY ─────────────────────────────────────────────────
+function grpMembers(s){return s.gid?snakes.filter(x=>x.gid===s.gid):[s];}
+
+function canMoveGrp(members,dr,dc){
+  const mset=new Set(members.flatMap(s=>s.cells.map(c=>c.r+','+c.c)));
+  return members.every(s=>s.cells.every(cell=>{
+    const nr=cell.r+dr,nc=cell.c+dc;
+    if(nr<0||nr>=ROWS||nc<0||nc>=COLS)return false;
+    if(obsAt(nr,nc))return false;
+    if(mset.has(nr+','+nc))return true;
+    return!snakes.some(x=>!members.includes(x)&&x.cells.some(c=>c.r===nr&&c.c===nc));
+  }));
+}
+
+function touching(a,b){
+  return a.cells.some(ca=>b.cells.some(cb=>Math.abs(ca.r-cb.r)+Math.abs(ca.c-cb.c)===1));
+}
+
+function hasMatch(members){
+  for(const mv of members)
+    for(const s of snakes)
+      if(!members.includes(s)&&s.color===mv.color&&touching(mv,s))return true;
+  return false;
+}
+
+function checkMatches(members){
+  const toRemove=new Set();
+  for(const mv of members)
+    for(const s of snakes)
+      if(!members.includes(s)&&s.color===mv.color&&touching(mv,s)){
+        toRemove.add(s.id);toRemove.add(mv.id);
+        if(s.gid)snakes.filter(x=>x.gid===s.gid).forEach(x=>toRemove.add(x.id));
+        if(mv.gid)snakes.filter(x=>x.gid===mv.gid).forEach(x=>toRemove.add(x.id));
+      }
+  if(!toRemove.size)return;
+  const removed=snakes.filter(s=>toRemove.has(s.id));
+  const cc={};for(const s of removed)cc[s.color]=(cc[s.color]||0)+1;
+  snakes=snakes.filter(s=>!toRemove.has(s.id));
+  score+=100*Object.keys(cc).length;matchedCount++;
+  document.getElementById('score').textContent=score;
+  document.getElementById('matched').textContent=matchedCount;
+  setMsg('Eşleşme! +'+(100*Object.keys(cc).length),'#3BBF30');
+  draw();
+  // notify target+dock for each matched color (once per unique color)
+  for(const color of Object.keys(cc)) onMatch(color);
+}
+
+function getPlayPos(e){
+  const rect=canvas.getBoundingClientRect();
+  const sx=canvas.width/rect.width,sy=canvas.height/rect.height;
+  let x,y;
+  if(e.touches){x=(e.touches[0].clientX-rect.left)*sx;y=(e.touches[0].clientY-rect.top)*sy;}
+  else{x=(e.clientX-rect.left)*sx;y=(e.clientY-rect.top)*sy;}
+  return{r:Math.floor(y/CELL),c:Math.floor(x/CELL),px:x,py:y};
+}
+
+function startDrag(e){
+  const{r,c,px,py}=getPlayPos(e);
+  const s=snakes.find(s=>s.cells.some(x=>x.r===r&&x.c===c));if(!s)return;
+  dragging=grpMembers(s);
+  dsx=px;dsy=py;
+  dOrig=dragging.map(s=>({id:s.id,cells:s.cells.map(c=>({...c}))}));
+  dragCommitted={r:0,c:0};
+  canvas.style.cursor='grabbing';
+}
+
+function onDragMove(e){
+  if(mode!=='play'||!dragging)return;
+  const{px,py}=getPlayPos(e);
+  const dx=px-dsx, dy=py-dsy;
+  if(Math.abs(dx)<4&&Math.abs(dy)<4)return;
+
+  // target steps on each axis independently
+  const tC=Math.round(dx/CELL);
+  const tR=Math.round(dy/CELL);
+  const needC=tC-dragCommitted.c;
+  const needR=tR-dragCommitted.r;
+  if(needC===0&&needR===0)return;
+
+  // move dominant axis first, then other
+  const axes=Math.abs(needR)>=Math.abs(needC)
+    ?[{dr:Math.sign(needR),dc:0,n:Math.abs(needR)},{dr:0,dc:Math.sign(needC),n:Math.abs(needC)}]
+    :[{dr:0,dc:Math.sign(needC),n:Math.abs(needC)},{dr:Math.sign(needR),dc:0,n:Math.abs(needR)}];
+
+  let matched=false;
+  for(const{dr,dc,n} of axes){
+    if(n===0||matched)continue;
+    for(let i=0;i<n;i++){
+      if(canMoveGrp(dragging,dr,dc)){
+        for(const s of dragging)s.cells=s.cells.map(c=>({r:c.r+dr,c:c.c+dc}));
+        dragCommitted.r+=dr;
+        dragCommitted.c+=dc;
+        if(hasMatch(dragging)){
+          const snap=[...dragging];
+          dragging=null;
+          draw();checkMatches(snap);
+          matched=true;break;
+        }
+      }else break;
+    }
+  }
+  if(!matched)draw();
+}
+
+function endDrag(){
+  if(mode!=='play'||!dragging)return;
+  checkMatches(dragging);
+  dragging=null;
+  canvas.style.cursor='grab';draw();
+}
+
+canvas.addEventListener('mousemove',onDragMove);
+canvas.addEventListener('touchmove',e=>onDragMove(e),{passive:true});
+canvas.addEventListener('mouseup',endDrag);
+canvas.addEventListener('touchend',endDrag);
+
+// ── TARGET + DOCK ────────────────────────────────────────
+function renderTarget(){
+  const box=document.getElementById('target-box');
+  const prog=document.getElementById('target-progress');
+  if(!box||!prog)return;
+  prog.textContent=TARGET.progress+'/'+TARGET.needed;
+  if(TARGET.done){
+    box.style.opacity='0.45';
+    box.style.textDecoration='line-through';
+  } else {
+    box.style.opacity='1';
+    box.style.textDecoration='none';
+  }
+}
+
+function renderDock(){
+  const el=document.getElementById('dock-slots');
+  if(!el)return;
+  el.innerHTML='';
+  for(let i=0;i<5;i++){
+    const slot=document.createElement('div');
+    slot.className='dock-slot'+(dock[i]?' filled':'');
+    if(dock[i]){
+      slot.style.borderColor=hx(dock[i]);
+      slot.style.background=hx(dock[i])+'33';
+      const circle=document.createElement('div');
+      circle.style.cssText=`width:26px;height:26px;border-radius:50%;background:${hx(dock[i])}`;
+      slot.appendChild(circle);
+    }
+    el.appendChild(slot);
+  }
+}
+
+function onMatch(color){
+  // if color matches target, send to target (not dock)
+  if(!TARGET.done && color===TARGET.color){
+    TARGET.progress++;
+    if(TARGET.progress>=TARGET.needed){
+      TARGET.done=true;
+      setMsg('Hedef tamamlandı! 🎯','#3BBF30');
+    }
+    renderTarget();
+  } else {
+    // doesn't match target → goes to dock
+    if(dock.length<5){
+      dock.push(color);
+      renderDock();
+      if(dock.length>=5){
+        showOverlay(false);
+        return;
+      }
+    }
+  }
+
+  // WIN: target done
+  if(TARGET.done) { showOverlay(true); return; }
+  // Also win if all snakes gone
+  if(snakes.length===0) showOverlay(true);
+}
+
+function showOverlay(win){
+  const o=document.getElementById('overlay');
+  const box=document.getElementById('overlay-box');
+  if(win){
+    box.innerHTML=`
+      <h2 style="color:#3BBF30">🎉 KAZANDIN!</h2>
+      <p>Tüm yılanları eşleştirdin.</p>
+      <div><button class="ovbtn win" onclick="restartLevel()">Tekrar Dene</button>
+      <button class="ovbtn edit" onclick="setMode('edit')">Editör</button></div>`;
+  } else {
+    box.innerHTML=`
+      <h2 style="color:var(--accent)">💀 KAYBETTİN!</h2>
+      <p>Dock doldu — 5 eşleşme aşıldı.</p>
+      <div><button class="ovbtn fail" onclick="restartLevel()">Tekrar Dene</button>
+      <button class="ovbtn edit" onclick="setMode('edit')">Editör</button></div>`;
+  }
+  o.style.display='flex';
+}
+
+// ── MSG ──────────────────────────────────────────────────
+function setMsg(txt,color){
+  const m=document.getElementById('msg');
+  m.textContent=txt;m.style.color=color||'';
+  clearTimeout(m._t);
+  if(color)m._t=setTimeout(()=>{m.textContent='Aynı renk yılanları birbirine dokundur!';m.style.color='';},2200);
+}
+
+// ── EXPORT / IMPORT ──────────────────────────────────────
+function exportLevel(){
+  const data={cols:COLS,rows:ROWS,cell:CELL,
+    snakes:snakes.map(s=>({color:s.color,cells:s.cells,gid:s.gid||null})),
+    obstacles};
+  const json=JSON.stringify(data,null,2);
+  document.getElementById('ja').value=json;
+  navigator.clipboard.writeText(json)
+    .then(()=>setMsg('Panoya kopyalandı!','#3BBF30'))
+    .catch(()=>setMsg('JSON alanda görünüyor.','#F5C518'));
+}
+
+function importLevel(){
+  const json=document.getElementById('ja').value.trim();
+  if(!json){setMsg('JSON yapıştır!','#ff6b6b');return;}
+  try{
+    const d=JSON.parse(json);
+    COLS=d.cols||7;ROWS=d.rows||7;CELL=d.cell||60;
+    document.getElementById('cs').value=COLS;
+    document.getElementById('rs').value=ROWS;
+    document.getElementById('hs').value=CELL;
+    document.getElementById('cv').textContent=COLS;
+    document.getElementById('rv').textContent=ROWS;
+    document.getElementById('hv').textContent=CELL;
+    snakes=(d.snakes||[]).map(s=>({...s,id:Math.random()}));
+    obstacles=d.obstacles||[];
+    selId=null;refreshList();resizeCanvas();
+    setMsg('Level yüklendi!','#3BBF30');
+  }catch(e){setMsg('Geçersiz JSON!','#ff6b6b');}
+}
+
+// ── COLOR GRID ───────────────────────────────────────────
+function buildColorGrid(){
+  const g=document.getElementById('cgrid');g.innerHTML='';
+  CK.forEach(key=>{
+    const b=document.createElement('button');
+    b.className='color-btn'+(key===selColor?' selected':'');
+    b.dataset.color=key;b.style.background=COLORS[key].hex;b.title=COLORS[key].label;
+    b.onclick=()=>setColor(key);g.appendChild(b);
+  });
+}
+
+// ── INIT ─────────────────────────────────────────────────
+buildColorGrid();
+setTool('snake');
+loadLevel(LEVEL2);
+</script>
+</body>
+</html>
